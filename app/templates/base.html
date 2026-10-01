@@ -32,7 +32,7 @@
           <button class="btn sm secondary" type="button" disabled>Checking sources…</button>
         {% elif sc.next_at %}
           <button class="btn sm secondary" type="button" disabled
-                  title="Sources last checked: {{ sc.last_checked | bdtime }}. Next check after {{ sc.next_at | bdtime }}.">Sources checked</button>
+                  title="Sources last checked {{ sc.last_checked | bdtime }}. The button is available again from {{ sc.next_at | bdtime }}.">Checked · next at {{ sc.next_at | bdclock }}</button>
         {% else %}
           <button class="btn sm" type="submit">Check sources now</button>
         {% endif %}

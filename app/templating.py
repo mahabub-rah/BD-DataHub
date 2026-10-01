@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
@@ -39,6 +39,16 @@ def _parse(ts: str | None) -> datetime | None:
 def bdtime(ts: str | None) -> str:
     d = _parse(ts)
     return d.strftime("%d %b %Y, %H:%M") + " BST" if d else "—"
+
+
+def bdclock(ts: str | None) -> str:
+    """Short Bangladesh time: "20:57" today, "2 Oct, 02:57" on another day."""
+    d = _parse(ts)
+    if not d:
+        return "—"
+    if d.date() == (datetime.now(timezone.utc) + BD_OFFSET).date():
+        return d.strftime("%H:%M")
+    return f"{d.day} {d.strftime('%b')}, {d.strftime('%H:%M')}"
 
 
 def longdate(ts: str | None) -> str:
@@ -118,7 +128,7 @@ def without(qp: QueryParams, *keys: str, path: str = "/datasets") -> str:
     return f"{path}?{qs}" if qs else path
 
 
-env.filters.update(longdate=longdate, shortdate=shortdate, bdtime=bdtime, num=compact_number, headline=headline_number,
+env.filters.update(longdate=longdate, shortdate=shortdate, bdtime=bdtime, bdclock=bdclock, num=compact_number, headline=headline_number,
                    host=host, coverage=coverage, cite_html=cite_html)
 env.globals.update(
     toggle_url=toggle_url, with_params=with_params, without=without, vocab=vocab,
