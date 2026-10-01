@@ -20,7 +20,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from . import db, papers, repository as repo
+from . import db, monitor, papers, repository as repo
 from .config import BASE_DIR, settings
 from .models import DatasetIn, OrganizationIn
 
@@ -101,6 +101,8 @@ def sync(conn: sqlite3.Connection, source_dir: Path = SEED_DIR / "sources", pape
     * Catalog (categories.json + sources/*.json): upserted when any of those files changed since the
       last sync, or the database has no categories. Unchanged records keep their updated_at, and rows
       that are not in the seed (harvested drafts, link-check results, view counts) are left alone.
+    * Link checks (seed/link_checks.json): applied where newer than the stored results, so a host
+      without a persistent disk still shows the last committed check.
     * Papers (seed/papers/*.json): rebuilt when those files changed or the stored count differs.
     A seed file that fails to load (e.g. half-written JSON) is reported and retried on the next boot;
     it never stops the site from starting.
@@ -129,6 +131,21 @@ def sync(conn: sqlite3.Connection, source_dir: Path = SEED_DIR / "sources", pape
             _save_state(conn, "catalog", fp, conn.execute("SELECT COUNT(*) FROM datasets").fetchone()[0])
         out["catalog_loaded"] = True
         conn.commit()
+
+    # Link-check results exported by `python -m app.monitor` (needs the catalog rows to exist).
+    snap = monitor.SNAPSHOT_PATH
+    if snap.exists():
+        fp = _fingerprint([snap])
+        st = _state(conn, "link_checks")
+        if force or out["catalog_loaded"] or not st or st["fingerprint"] != fp:
+            try:
+                n = monitor.load_snapshot(conn, snap)
+                _save_state(conn, "link_checks", fp, n)
+                out["link_checks_loaded"] = n
+            except (OSError, ValueError, KeyError) as exc:
+                conn.rollback()
+                out["errors"].append(f"{snap.name}: {exc}")
+            conn.commit()
 
     paper_files = sorted(papers_dir.glob("*.json"))
     # The paper -> category mapping depends on the category list and on the mapping table's version too.

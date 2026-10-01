@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import sqlite3
@@ -19,13 +20,14 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
 
 from . import db
-from .config import settings
+from .config import BASE_DIR, settings
 from .repository import audit, now_iso
 
 log = logging.getLogger(__name__)
@@ -266,9 +268,76 @@ async def run(conn: sqlite3.Connection, slugs: list[str] | None = None, stale_ho
     return summary
 
 
+# Check results shipped with the code. Hosts without a persistent disk (Render's free plan)
+# rebuild the database from seed/ on every start, so results from a local run are exported
+# here, committed, and loaded back at boot by seed.sync().
+SNAPSHOT_PATH = BASE_DIR / "seed" / "link_checks.json"
+SNAPSHOT_CHECKS_PER_URL = 5  # the dataset page shows the last 5; "broken" needs the last 2
+
+
+def export_snapshot(conn: sqlite3.Connection, path: Path = SNAPSHOT_PATH) -> int:
+    """Write current link state and recent check history to the seed snapshot. Returns datasets written."""
+    out: dict = {}
+    rows = conn.execute(
+        "SELECT id, slug, source_url, link_status, http_status, link_checked_at, content_fingerprint, "
+        "source_changed_at FROM datasets WHERE link_checked_at IS NOT NULL ORDER BY slug").fetchall()
+    for ds in rows:
+        checks = conn.execute(
+            """SELECT url, checked_at, status, http_status, final_url, fingerprint, changed, elapsed_ms, error
+               FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY url ORDER BY id DESC) AS n
+                     FROM link_checks WHERE dataset_id=?)
+               WHERE n <= ? ORDER BY id""", (ds["id"], SNAPSHOT_CHECKS_PER_URL)).fetchall()
+        entry = {k: ds[k] for k in ("source_url", "link_status", "http_status", "link_checked_at",
+                                    "content_fingerprint", "source_changed_at")}
+        entry["checks"] = [{k: v for k, v in dict(c).items() if v is not None} for c in checks]
+        out[ds["slug"]] = entry
+    data = {"exported_at": now_iso(), "datasets": out}
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    tmp.replace(path)  # atomic, so a booting app never reads a half-written file
+    return len(out)
+
+
+def load_snapshot(conn: sqlite3.Connection, path: Path = SNAPSHOT_PATH) -> int:
+    """Apply the seed snapshot to datasets it is newer for. Returns datasets updated.
+
+    Skips a dataset when the database already has a check at least as recent, or when its source
+    URL changed since the snapshot was taken (those results describe a different link).
+    """
+    if not path.exists():
+        return 0
+    data = json.loads(path.read_text(encoding="utf-8"))
+    applied = 0
+    for slug, snap in data.get("datasets", {}).items():
+        ds = conn.execute("SELECT id, source_url, link_checked_at FROM datasets WHERE slug=?", (slug,)).fetchone()
+        if not ds or ds["source_url"] != snap.get("source_url") or not snap.get("link_checked_at"):
+            continue
+        if ds["link_checked_at"] and ds["link_checked_at"] >= snap["link_checked_at"]:
+            continue
+        conn.execute(
+            """UPDATE datasets SET link_status=?, http_status=?, link_checked_at=?, content_fingerprint=?,
+                   source_changed_at=? WHERE id=?""",
+            (snap["link_status"], snap.get("http_status"), snap["link_checked_at"],
+             snap.get("content_fingerprint"), snap.get("source_changed_at"), ds["id"]))
+        # Only append checks newer than the stored ones, oldest first, so "ORDER BY id" stays chronological.
+        latest = conn.execute("SELECT MAX(checked_at) FROM link_checks WHERE dataset_id=?",
+                              (ds["id"],)).fetchone()[0] or ""
+        for c in sorted(snap.get("checks", []), key=lambda c: c["checked_at"]):
+            if c["checked_at"] > latest:
+                conn.execute(
+                    """INSERT INTO link_checks (dataset_id, url, checked_at, status, http_status, final_url,
+                                                fingerprint, changed, elapsed_ms, error)
+                       VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (ds["id"], c["url"], c["checked_at"], c["status"], c.get("http_status"), c.get("final_url"),
+                     c.get("fingerprint"), c.get("changed", 0), c.get("elapsed_ms"), c.get("error")))
+        applied += 1
+    return applied
+
+
 # Runs started from the website ("Check sources now" on the homepage). The button is public,
 # so only one run may be active per process and a cooldown stops it being used to hammer
-# publisher sites. The cooldown is based on the stored check times, so it survives restarts.
+# publisher sites. The cooldown is based on the stored check times (including those loaded
+# from the seed snapshot), so it survives restarts.
 _web_task: asyncio.Task | None = None
 
 
@@ -310,11 +379,18 @@ def main() -> None:
     parser.add_argument("--stale-hours", type=float, default=None,
                         help="Only check datasets not checked within this many hours")
     parser.add_argument("--no-downloads", action="store_true", help="Skip direct download URLs")
+    parser.add_argument("--no-export", action="store_true",
+                        help=f"Do not write the results to {SNAPSHOT_PATH.relative_to(BASE_DIR)}")
+    parser.add_argument("--export-only", action="store_true",
+                        help="Write the snapshot from the database without checking any links")
     args = parser.parse_args()
     with db.session() as conn:
         db.init_schema(conn)
-        summary = asyncio.run(run(conn, args.slug, args.stale_hours, include_downloads=not args.no_downloads))
-    print(summary)
+        if not args.export_only:
+            print(asyncio.run(run(conn, args.slug, args.stale_hours, include_downloads=not args.no_downloads)))
+        if not args.no_export:
+            n = export_snapshot(conn)
+            print(f"wrote {n} datasets to {SNAPSHOT_PATH.relative_to(BASE_DIR)}")
 
 
 if __name__ == "__main__":
