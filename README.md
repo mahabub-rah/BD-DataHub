@@ -9,7 +9,7 @@ statutory bodies, and international organizations that publish Bangladesh-specif
 
 | In the seed catalogue | |
 |---|---|
-| Datasets | 335, from 95 publishers, each checked against the live source |
+| Datasets | 336, from 96 publishers, each checked against the live source |
 | Research papers | 4,468, metadata from [OpenAlex](https://openalex.org) |
 | Categories | 20 standard categories, shared by datasets and papers |
 

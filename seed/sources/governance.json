@@ -239,6 +239,16 @@
    "parent": null,
    "website": "https://mwb.portal.gov.bd",
    "description": "Board that recommends and publishes minimum wage rates for workers in declared industry sectors; linked from the Ministry of Labour and Employment website."
+  },
+  {
+   "slug": "bangladesh-crime-data-project",
+   "name": "Bangladesh Crime Data (open-source project)",
+   "name_bn": null,
+   "acronym": null,
+   "org_type": "Non-Governmental Organization",
+   "parent": null,
+   "website": "https://github.com/mahabub-rah/Bangladesh-Crime-Data",
+   "description": "Independent GitHub project maintained by mahabub-rah that compiles the Bangladesh Police monthly crime statistics into machine-readable files and a public dashboard. Not an official source."
   }
  ],
  "datasets": [
@@ -312,6 +322,46 @@
    "evidence_url": "https://www.police.gov.bd/en/january_2020",
    "evidence_note": "'List of Crime Statistics' table shows entries such as 'Crime Statistics, August-2026 - PHQ - 13-09-2026 - View Download', back to at least January-2025 on the first page, with pagination.",
    "checked_at": "2026-09-27"
+  },
+  {
+   "slug": "bangladesh-crime-data-monthly-by-police-unit",
+   "title": "Bangladesh Crime Data: Monthly Cases by Police Unit (2019–2026)",
+   "organization": "bangladesh-crime-data-project",
+   "description": "Monthly case counts for every Metropolitan Police unit (DMP, CMP, KMP, RMP, BMP, SMP, RPMP, GMP) and police range, January 2019 to June 2026, by crime type: dacoity, robbery, murder, speedy trial, riot, woman and child repression, kidnapping, police assault, burglary, theft, other cases, recovery cases and total cases. The figures were extracted from the Bangladesh Police Headquarters monthly reports using the Gemini model, so check important figures against the official reports. The repository also has yearly SQL insert files and an interactive map dashboard.",
+   "source_url": "https://github.com/mahabub-rah/Bangladesh-Crime-Data",
+   "download_url": "https://raw.githubusercontent.com/mahabub-rah/Bangladesh-Crime-Data/main/crime_data.csv",
+   "categories": [
+    "Crime & Justice"
+   ],
+   "subcategories": [
+    "Crime Statistics"
+   ],
+   "formats": [
+    "CSV",
+    "Dashboard",
+    "Other"
+   ],
+   "geographic_coverage": "Bangladesh",
+   "geographic_level": "Mixed",
+   "temporal_start": 2019,
+   "temporal_end": 2026,
+   "update_frequency": "Unknown",
+   "license": null,
+   "languages": [
+    "en"
+   ],
+   "tags": [
+    "crime",
+    "police",
+    "monthly",
+    "murder",
+    "robbery",
+    "woman and child repression",
+    "github"
+   ],
+   "evidence_url": "https://github.com/mahabub-rah/Bangladesh-Crime-Data",
+   "evidence_note": "Public repo (last push 2026-08-18) holds crime_data.csv with 1,530 rows (columns year, month, unit, dacoity … total_cases) covering January 2019 to June 2026, month_2019.sql–month_2026.sql, and a dashboard at mahabub-rah.github.io/Bangladesh-Crime-Data; README cites police.gov.bd monthly reports as the source; no license file.",
+   "checked_at": "2026-10-01"
   },
   {
    "slug": "ecs-12th-parliament-election-results",

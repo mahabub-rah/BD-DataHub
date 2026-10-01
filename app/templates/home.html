@@ -68,6 +68,14 @@
         <p class="src-count"><span>{{ stats.international }}</span> datasets</p>
         <a href="/datasets?source_type=international">Browse international data →</a>
       </div>
+      {% if stats.other %}
+      <div class="src-group">
+        <h3>Other sources</h3>
+        <p>Independent projects and non-governmental organizations that compile Bangladesh data. These are not official sources, so check figures against the original publisher.</p>
+        <p class="src-count"><span>{{ stats.other }}</span> dataset{{ 's' if stats.other != 1 }}</p>
+        <a href="/datasets?source_type=other">Browse other sources →</a>
+      </div>
+      {% endif %}
     </div>
   </div>
 </section>

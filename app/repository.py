@@ -684,6 +684,10 @@ def stats(conn) -> dict:
         "international": one(
             """SELECT COUNT(*) FROM datasets d JOIN organizations o ON o.id=d.organization_id
                WHERE d.is_published=1 AND o.org_type='International Organization'"""),
+        "other": one(
+            f"""SELECT COUNT(*) FROM datasets d JOIN organizations o ON o.id=d.organization_id
+                WHERE d.is_published=1 AND (o.org_type IS NULL
+                      OR o.org_type NOT IN ({_OFFICIAL_SQL}, 'International Organization'))"""),
         "machine_readable": one(
             f"""SELECT COUNT(*) FROM datasets d WHERE is_published=1 AND (id IN
                 (SELECT dataset_id FROM dataset_formats WHERE format IN
