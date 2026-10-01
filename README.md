@@ -26,6 +26,7 @@ Built with FastAPI, Uvicorn, Jinja2 and SQLite (FTS5). It runs on Render's free 
 - [Deploy for free on Render](#deploy-for-free-on-render)
 - [Data and verification policy](#data-and-verification-policy)
 - [Adding or correcting a dataset](#adding-or-correcting-a-dataset)
+- [Tests](#tests)
 - [Project layout](#project-layout)
 - [Roadmap](#roadmap)
 - [License](#license)
@@ -282,7 +283,18 @@ Indicators API.
 2. Add or edit the entry in the matching `seed/sources/*.json` file (economy, environment, governance,
    social, portals). The format is documented in [`seed/SEED_SPEC.md`](seed/SEED_SPEC.md).
 3. Fill in `evidence_url`, `evidence_note` and `checked_at`. Leave any field you could not confirm empty.
-4. Restart the server and check the dataset page, then open a pull request.
+4. Restart the server, check the dataset page, run the tests, then open a pull request.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+The smoke tests in [`tests/test_smoke.py`](tests/test_smoke.py) use the standard library and FastAPI's
+`TestClient` against a temporary database built from `seed/`, so they need no extra packages and make no
+network requests. They cover every page type, search edge cases (Bangla, natural-language and malformed
+queries), citation downloads, the sitemap, 404 handling and gzip responses.
 
 ## Project layout
 
@@ -310,6 +322,7 @@ seed/
   sources/*.json     the dataset catalogue
   papers/*.json      research papers (OpenAlex metadata)
   link_checks.json   committed link-check results (written by app.monitor; created on first run)
+tests/              smoke tests (python -m unittest discover -s tests)
 render.yaml          Render Blueprint (free web service)
 ```
 
