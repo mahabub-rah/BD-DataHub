@@ -63,7 +63,8 @@ def cite(ds: dict, style: str, accessed: date | None = None) -> str:
     if style == "harvard":
         return f"{author} ({year}) *{title}* [Dataset]. Available at: {url} (Accessed: {acc_long})."
     if style == "bibtex":
-        key = re.sub(r"[^a-z0-9]", "", (org.get("acronym") or publisher).lower())[:12] + (year if year != "n.d." else "") + "_" + re.sub(r"[^a-z0-9]", "", ds["slug"].split("-")[-1])
+        # The slug is unique per dataset and stable, so the key is too (BibTeX-safe characters only).
+        key = re.sub(r"[^a-z0-9-]+", "-", ds["slug"].lower()).strip("-") or f"dataset{ds['id']}"
         lines = [
             f"@misc{{{key},",
             f"  author       = {{{{{_bib_escape(publisher)}}}}},",

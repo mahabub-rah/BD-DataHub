@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import html
 import json
 import re
 import sqlite3
@@ -160,13 +161,21 @@ def topic_tree(topics: list | None) -> list[list[str | None]]:
     return out
 
 
+def _clean_url(url: str | None) -> str | None:
+    """OpenAlex sometimes returns URLs with HTML entities left in ("&amp;"); undo that once."""
+    return html.unescape(url) if url else url
+
+
+URL_FIELDS = ("doi", "oa_url", "landing_url")
+
+
 def to_paper(work: dict, harvested_at: str) -> dict:
     loc = work.get("primary_location") or {}
     source = loc.get("source") or {}
     oa = work.get("open_access") or {}
     return {
         "openalex_id": _short_id(work.get("id"), "https://openalex.org/"),
-        "doi": _short_id(work.get("doi"), "https://doi.org/"),
+        "doi": _clean_url(_short_id(work.get("doi"), "https://doi.org/")),
         "title": work.get("title"),
         "authors": [a["author"]["display_name"] for a in (work.get("authorships") or [])
                     if real_author((a.get("author") or {}).get("display_name"))][:MAX_AUTHORS],
@@ -175,8 +184,8 @@ def to_paper(work: dict, harvested_at: str) -> dict:
         "venue": source.get("display_name"),
         "abstract": rebuild_abstract(work.get("abstract_inverted_index")),
         "is_oa": oa.get("is_oa"),
-        "oa_url": oa.get("oa_url"),
-        "landing_url": loc.get("landing_page_url"),
+        "oa_url": _clean_url(oa.get("oa_url")),
+        "landing_url": _clean_url(loc.get("landing_page_url")),
         "topics": [t["display_name"] for t in (work.get("topics") or [])[:MAX_TOPICS] if t.get("display_name")],
         "topic_tree": topic_tree(work.get("topics")),
         "cited_by_count": work.get("cited_by_count"),
@@ -589,6 +598,7 @@ def load(conn: sqlite3.Connection, source_dir: Path = SEED_DIR) -> dict:
     for path in sorted(source_dir.glob("*.json")):
         report["files"] += 1
         for p in json.loads(path.read_text(encoding="utf-8")).get("papers", []):
+            p = {**p, **{k: _clean_url(p.get(k)) for k in URL_FIELDS}}
             doi = (p.get("doi") or "").lower()
             if p.get("openalex_id") in seen_ids or (doi and doi in seen_dois):
                 report["duplicates"] += 1

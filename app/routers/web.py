@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
+from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
@@ -139,7 +140,7 @@ def categories(request: Request, conn: sqlite3.Connection = Depends(db.get_db)):
 
 @router.get("/categories/{slug}")
 def category_detail(slug: str):
-    return RedirectResponse(f"/datasets?category={slug}", status_code=307)
+    return RedirectResponse(f"/datasets?category={quote(slug, safe='')}", status_code=307)
 
 
 @router.get("/about", response_class=HTMLResponse)
@@ -159,13 +160,23 @@ def robots(request: Request):
     return f"User-agent: *\nSitemap: {str(request.base_url).rstrip('/')}/sitemap.xml\n"
 
 
+SITEMAP_LIMIT = 50_000  # the sitemaps.org maximum for one file
+
+
 @router.get("/sitemap.xml")
 def sitemap(request: Request, conn: sqlite3.Connection = Depends(db.get_db)):
     base = str(request.base_url).rstrip("/")
-    urls = [f"{base}/", f"{base}/datasets", f"{base}/organizations", f"{base}/categories", f"{base}/about"]
+    urls = [f"{base}/", f"{base}/datasets", f"{base}/organizations", f"{base}/categories", f"{base}/about",
+            f"{base}/papers", f"{base}/research"]
     urls += [f"{base}/datasets/{r[0]}" for r in conn.execute("SELECT slug FROM datasets WHERE is_published=1")]
-    urls += [f"{base}/organizations/{r[0]}" for r in conn.execute("SELECT slug FROM organizations")]
-    body = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
+    # Organizations without a published dataset have an empty page, so they stay out.
+    urls += [f"{base}/organizations/{r[0]}" for r in conn.execute(
+        "SELECT o.slug FROM organizations o WHERE EXISTS "
+        "(SELECT 1 FROM datasets d WHERE d.organization_id = o.id AND d.is_published = 1)")]
+    urls += [f"{base}/research/{slug}" for slug, _, n in papers.category_counts(conn) if n]
+    urls += [f"{base}/papers/{r[0]}" for r in conn.execute("SELECT openalex_id FROM papers ORDER BY id")]
+    urls = urls[:SITEMAP_LIMIT]
+    body = "".join(f"<url><loc>{xml_escape(u)}</loc></url>" for u in urls)
     return PlainTextResponse(
         f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{body}</urlset>',
         media_type="application/xml")
