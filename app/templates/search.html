@@ -83,7 +83,7 @@
         {% for c in p.formats %}<span class="chip">{{ c }} <a href="{{ toggle_url(qp, 'format', c) }}" aria-label="Remove">×</a></span>{% endfor %}
         {% for c in p.frequencies %}<span class="chip">{{ c }} <a href="{{ toggle_url(qp, 'frequency', c) }}" aria-label="Remove">×</a></span>{% endfor %}
         {% for c in p.levels %}<span class="chip">{{ c }} <a href="{{ toggle_url(qp, 'level', c) }}" aria-label="Remove">×</a></span>{% endfor %}
-        {% if p.source_type %}<span class="chip">{{ {'official': 'Bangladesh official sources', 'international': 'International sources'}.get(p.source_type, 'Other sources') }} <a href="{{ without(qp, 'source_type') }}" aria-label="Remove">×</a></span>{% endif %}
+        {% if p.source_type %}<span class="chip">{{ {'official': 'Bangladesh official sources', 'international': 'International sources', 'other': 'Other sources'}[p.source_type] }} <a href="{{ without(qp, 'source_type') }}" aria-label="Remove">×</a></span>{% endif %}
         {% if p.machine_readable %}<span class="chip">Machine-readable <a href="{{ without(qp, 'machine_readable') }}" aria-label="Remove">×</a></span>{% endif %}
         {% if p.year_from or p.year_to %}<span class="chip">{{ p.year_from or '…' }}–{{ p.year_to or '…' }} <a href="{{ without(qp, 'year_from', 'year_to') }}" aria-label="Remove">×</a></span>{% endif %}
         {% if qp|length and (qp.keys()|list) != ['q'] %}<a class="small" href="/datasets{{ '?q=' ~ (p.q|urlencode) if p.q }}">Clear filters</a>{% endif %}
@@ -107,6 +107,7 @@
       </div>
     {% endfor %}
     {{ m.pagination(res, qp) }}
+    {% if res.total %}<p class="xs muted export-links">Download the metadata for {{ 'this dataset' if res.total == 1 else 'all ' ~ (res.total | num) ~ ' datasets' }}: <a href="{{ without(qp, 'per_page', path='/datasets.csv') }}" download>CSV</a> · <a href="{{ without(qp, 'per_page', path='/datasets.json') }}">JSON</a></p>{% endif %}
 
     {% if research and research.papers %}
     <section class="block related-research">

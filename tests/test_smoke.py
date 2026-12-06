@@ -5,6 +5,8 @@ Run:  python -m unittest discover -s tests
 
 from __future__ import annotations
 
+import csv
+import io
 import os
 import re
 import sys
@@ -132,6 +134,65 @@ class RegressionTest(unittest.TestCase):
         r = client.get("/categories/a%26b", follow_redirects=False)
         self.assertEqual(r.status_code, 307)
         self.assertEqual(r.headers["location"], "/datasets?category=a%26b")
+
+    def test_source_type_filter(self):
+        def count(params):
+            html = client.get("/datasets", params=params).text
+            n = int(re.search(r'<span class="count">([\d,]+) dataset', html).group(1).replace(",", ""))
+            return n, '<span class="chip">Other sources' in html
+
+        total, chip = count(None)
+        self.assertFalse(chip)
+        other, chip = count({"source_type": "other"})
+        self.assertTrue(chip)
+        self.assertLess(other, total)
+        self.assertEqual(count({"source_type": "Other"}), (other, True))  # case-insensitive
+        self.assertEqual(count({"source_type": "foo"}), (total, False))  # unknown: ignored, no chip
+        parts = [count({"source_type": t})[0] for t in ("official", "international", "other")]
+        self.assertEqual(sum(parts), total)
+
+
+
+class ExportTest(unittest.TestCase):
+    def test_csv_matches_search(self):
+        r = client.get("/datasets.csv", params={"source_type": "official"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.headers["content-type"].startswith("text/csv"))
+        self.assertIn("attachment", r.headers["content-disposition"])
+        rows = list(csv.DictReader(io.StringIO(r.content.decode("utf-8-sig"))))
+        n = client.get("/datasets.json", params={"source_type": "official"}).json()["total"]
+        self.assertEqual(len(rows), n)
+        self.assertGreater(n, 100)  # more than one search page of 100
+        self.assertEqual(len({row["slug"] for row in rows}), n)
+        self.assertTrue(all(row["page_url"].endswith("/datasets/" + row["slug"]) for row in rows))
+
+    def test_json_export_and_metadata(self):
+        data = client.get("/datasets.json", params={"q": "rainfall"}).json()
+        self.assertEqual(data["total"], len(data["datasets"]))
+        self.assertIn(["q", "rainfall"], data["filters"])
+        first = data["datasets"][0]
+        self.assertNotIn("view_count", first)
+        self.assertNotIn("verified_by", first)
+        meta = client.get(f"/datasets/{first['slug']}/metadata.json")
+        self.assertEqual(meta.status_code, 200)
+        self.assertEqual(meta.json(), first)
+        self.assertEqual(client.get("/datasets/no-such-dataset/metadata.json").status_code, 404)
+
+    def test_empty_export(self):
+        data = client.get("/datasets.json", params={"q": "zzzqqqxx"}).json()
+        self.assertEqual((data["total"], data["datasets"]), (0, []))
+        lines = client.get("/datasets.csv", params={"q": "zzzqqqxx"}).content.decode("utf-8-sig").splitlines()
+        self.assertEqual(len(lines), 1)  # header only
+
+    def test_search_page_links_to_export(self):
+        html = client.get("/datasets", params={"source_type": "official", "page": "2"}).text
+        self.assertIn('href="/datasets.csv?source_type=official"', html)
+
+    def test_csv_cell_neutralises_formulas(self):
+        from app.serializers import csv_cell
+        self.assertEqual(csv_cell("=HYPERLINK(1)"), "'=HYPERLINK(1)")
+        self.assertEqual(csv_cell(["CSV", "XLSX"]), "CSV; XLSX")
+        self.assertEqual(csv_cell(2020), 2020)
 
 
 if __name__ == "__main__":

@@ -449,7 +449,7 @@ class SearchParams:
     frequencies: list[str] = field(default_factory=list)
     verification: list[str] = field(default_factory=list)
     link_status: list[str] = field(default_factory=list)
-    source_type: str | None = None          # official | international
+    source_type: str | None = None          # official | international | other
     machine_readable: bool | None = None
     year_from: int | None = None
     year_to: int | None = None

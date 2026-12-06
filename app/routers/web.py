@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import sqlite3
+from dataclasses import replace
+from datetime import datetime, timezone
 from urllib.parse import quote, urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
 from .. import citation, db, monitor, papers, preview, repository as repo, serializers
 from ..templating import templates
@@ -76,6 +80,57 @@ def datasets(request: Request, conn: sqlite3.Connection = Depends(db.get_db)):
     labels = {r["slug"]: r["name"] for r in conn.execute("SELECT slug, name FROM categories")}
     labels |= {r["slug"]: r["acronym"] or r["name"] for r in conn.execute("SELECT slug, name, acronym FROM organizations")}
     return render(request, "search.html", res=res, p=params, sorts=repo.SORTS, labels=labels, **context)
+
+
+EXPORT_LIMIT = 10_000  # far above the catalogue size; keeps one request bounded
+
+
+def _export_records(request: Request, conn: sqlite3.Connection) -> tuple[list[dict], int]:
+    """Every dataset matching the current search filters, in the page's sort order."""
+    params = replace(search_params(request.query_params), per_page=100)
+    base = str(request.base_url)
+    records, total, page = [], 0, 1
+    while len(records) < EXPORT_LIMIT:
+        res = repo.search(conn, replace(params, page=page))
+        total = res["total"]
+        records += [serializers.dataset_public(d, base) for d in res["items"]]
+        if page >= res["pages"]:
+            break
+        page += 1
+    return records[:EXPORT_LIMIT], total
+
+
+@router.get("/datasets.csv")
+def datasets_csv(request: Request, conn: sqlite3.Connection = Depends(db.get_db)):
+    records, _ = _export_records(request, conn)
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\r\n")
+    writer.writerow(serializers.EXPORT_FIELDS)
+    for r in records:
+        writer.writerow([serializers.csv_cell(r[k]) for k in serializers.EXPORT_FIELDS])
+    # The byte-order mark lets Excel open Bangla text as UTF-8.
+    return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": 'attachment; filename="bd-datahub-datasets.csv"'})
+
+
+@router.get("/datasets.json")
+def datasets_json(request: Request, conn: sqlite3.Connection = Depends(db.get_db)):
+    records, total = _export_records(request, conn)
+    return JSONResponse({
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "filters": [[k, v] for k, v in request.query_params.multi_items() if k not in ("page", "per_page")],
+        "total": total,
+        "datasets": records,
+    })
+
+
+@router.get("/datasets/{slug}/metadata.json")
+def dataset_metadata(slug: str, request: Request, conn: sqlite3.Connection = Depends(db.get_db)):
+    try:
+        ds = repo.get_dataset(conn, slug)
+    except repo.NotFound:
+        raise HTTPException(404, "Dataset not found")
+    return JSONResponse(serializers.dataset_public(ds, str(request.base_url)))
 
 
 @router.get("/datasets/{slug}", response_class=HTMLResponse)

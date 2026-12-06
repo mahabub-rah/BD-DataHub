@@ -29,6 +29,18 @@
     } catch (e) { window.getSelection().selectAllChildren(target); }
   }));
 
+  // Press "/" to jump to the page's search box (unless already typing somewhere).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    const box = $("input[type=search]");
+    if (!box) return;
+    e.preventDefault();
+    box.focus();
+    box.select();
+  });
+
   // Auto-submit selects marked data-autosubmit (sort order).
   $$("select[data-autosubmit]").forEach((s) => s.addEventListener("change", () => s.form.submit()));
 })();

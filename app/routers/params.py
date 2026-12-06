@@ -30,6 +30,16 @@ def _int(qp: QueryParams, key: str, default: int | None = None) -> int | None:
     return v if v is None or -1_000_000 <= v <= 1_000_000 else default
 
 
+_SOURCE_TYPES = {"official", "international", "other"}
+
+
+def _source_type(qp: QueryParams) -> str | None:
+    # Only known values filter results; anything else is ignored rather than
+    # shown as a filter that does nothing.
+    v = (qp.get("source_type") or "").strip().lower()
+    return v if v in _SOURCE_TYPES else None
+
+
 def search_params(qp: QueryParams, per_page_default: int = 20) -> SearchParams:
     return SearchParams(
         q=(qp.get("q") or "").strip()[:300],
@@ -40,7 +50,7 @@ def search_params(qp: QueryParams, per_page_default: int = 20) -> SearchParams:
         frequencies=_multi(qp, "frequency"),
         verification=_multi(qp, "verification"),
         link_status=_multi(qp, "link_status"),
-        source_type=qp.get("source_type") or None,
+        source_type=_source_type(qp),
         machine_readable=_bool(qp, "machine_readable"),
         year_from=_int(qp, "year_from"),
         year_to=_int(qp, "year_to"),

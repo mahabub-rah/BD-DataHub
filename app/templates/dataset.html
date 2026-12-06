@@ -73,6 +73,7 @@
           {% if key == 'ris' %}<p class="xs" style="margin-top:.4rem"><a href="/datasets/{{ ds.slug }}/cite.ris">Download .ris</a> (opens in Zotero, Mendeley, EndNote)</p>{% endif %}
         </div>
         {% endfor %}
+        <p class="xs muted" style="margin-top:.75rem">This record as data: <a href="/datasets/{{ ds.slug }}/metadata.json">metadata.json</a></p>
       </section>
 
       {% if related %}

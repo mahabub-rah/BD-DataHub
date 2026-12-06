@@ -68,8 +68,8 @@ warning, and tries that file again on the next start.
 - 20 standard categories with extensible subcategories. Aliases map synonyms onto canonical
   subcategories (for example *CPI* → *Inflation & Prices*).
 - Controlled vocabularies for formats, geographic levels and update frequencies.
-- The homepage separates **Bangladesh official sources** from **international sources**
-  (`/datasets?source_type=official` or `international`).
+- The homepage separates **Bangladesh official sources**, **international sources** and
+  **other sources** (`/datasets?source_type=official`, `international` or `other`).
 
 **Verify**
 - Each record stores a verification status, date, verifier, evidence URL and evidence note.
@@ -86,6 +86,10 @@ warning, and tries that file again on the next start.
 - schema.org `Dataset` JSON-LD on every dataset page, for Google Dataset Search, plus `sitemap.xml`
   and `robots.txt`.
 - "Related datasets", scored by shared subcategories, categories, tags and publisher.
+- Download the metadata for any search as **CSV** (opens in Excel, Bangla included) or **JSON**:
+  `/datasets.csv` and `/datasets.json` take the same filters as `/datasets`. Each dataset's record
+  is also available as `/datasets/{slug}/metadata.json`. Exports contain catalogue metadata only, not the data itself.
+- Press <kbd>/</kbd> on any page with a search box to jump to it.
 
 **Research**
 - `/papers`: full-text search over titles, authors, abstracts, venues and topics. Filters for research
@@ -106,6 +110,8 @@ warning, and tries that file again on the next start.
 | `/datasets` | Dataset search with facets (`?q=`, `?category=`, `?source_type=`, …) |
 | `/datasets/{slug}` | Dataset record, evidence, link-check history, preview, citations |
 | `/datasets/{slug}/cite.bib`, `/cite.ris` | Citation downloads |
+| `/datasets.csv`, `/datasets.json` | Search results as CSV or JSON (same filters as `/datasets`) |
+| `/datasets/{slug}/metadata.json` | One dataset's metadata as JSON |
 | `/categories`, `/organizations`, `/organizations/{slug}` | Browse by category or publisher |
 | `/papers`, `/papers/{openalex_id}` | Research paper search and paper pages |
 | `/research`, `/research/{category}` | Research by category |
@@ -294,7 +300,7 @@ python -m unittest discover -s tests
 The smoke tests in [`tests/test_smoke.py`](tests/test_smoke.py) use the standard library and FastAPI's
 `TestClient` against a temporary database built from `seed/`, so they need no extra packages and make no
 network requests. They cover every page type, search edge cases (Bangla, natural-language and malformed
-queries), citation downloads, the sitemap, 404 handling and gzip responses.
+queries), the source-type filter, CSV/JSON exports, citation downloads, the sitemap, 404 handling and gzip responses.
 
 ## Project layout
 
