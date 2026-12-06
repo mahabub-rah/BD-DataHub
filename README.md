@@ -338,8 +338,3 @@ render.yaml          Render Blueprint (free web service)
 - More harvesters (BBS and ministry sitemaps) with review queues
 - A standardized access layer: tidy CSV/JSON mirrors where licences permit
 - A Bangla-language interface
-
-## License
-
-The code does not have a license yet. Dataset metadata describes third-party publications, so the data
-itself stays under each publisher's own terms. Paper metadata comes from OpenAlex under CC0.
